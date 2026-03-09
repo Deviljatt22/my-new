@@ -1,0 +1,203 @@
+; <!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HITACHI HOME APPLIANCES </title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --dark: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        /* Views Logic */
+        .view { display: none; }
+        .active { display: block; }
+
+        h2 { color: var(--dark); margin-bottom: 10px; }
+        #clock { color: #666; font-weight: 500; margin-bottom: 25px; }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-in { background: var(--success); color: white; }
+        .btn-out { background: var(--danger); color: white; }
+        .btn-primary { background: var(--primary); color: white; }
+
+        /* Admin Dashboard Table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.8rem;
+        }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #f8f9fa; }
+
+        .admin-link {
+            display: block;
+            margin-top: 20px;
+            color: #999;
+            text-decoration: none;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="userView" class="view active">
+        <h2>Attendance Portal</h2>
+        <div id="clock">Loading...</div>
+        
+        <input type="text" id="userName" placeholder="Employee Name">
+        <input type="text" id="userId" placeholder="Employee ID">
+        
+        <div style="display: flex; gap: 10px;">
+            <button class="btn btn-in" onclick="saveData('Check-In')">Check In</button>
+            <button class="btn btn-out" onclick="saveData('Check-Out')">Check Out</button>
+        </div>
+
+        <a href="#" class="admin-link" onclick="showView('loginView')">Admin Login</a>
+    </div>
+
+    <div id="loginView" class="view">
+        <h2>Admin Login</h2>
+        <input type="password" id="passInput" placeholder="Enter Admin Password">
+        <button class="btn btn-primary" onclick="checkPass()">Login</button>
+        <button class="btn" style="background:#ccc;" onclick="showView('userView')">Back</button>
+    </div>
+
+    <div id="adminView" class="view">
+        <h2 style="color: var(--primary);">Admin Dashboard</h2>
+        <p>Total Records: <span id="count">0</span></p>
+        
+        <div style="max-height: 250px; overflow-y: auto;">
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Status</th><th>Time</th></tr>
+                </thead>
+                <tbody id="adminTable"></tbody>
+            </table>
+        </div>
+
+        <button class="btn btn-in" style="background:#1d6f42;" onclick="downloadExcel()">Download Excel</button>
+        <button class="btn btn-out" onclick="showView('userView')">Logout</button>
+    </div>
+
+</div>
+
+<script>
+    const SECRET_KEY = "1234"; // Admin Password
+    let records = JSON.parse(localStorage.getItem('attendance')) || [];
+
+    // Live Clock
+    setInterval(() => {
+        const now = new Date();
+        document.getElementById('clock').innerText = now.toLocaleString('hi-IN');
+    }, 1000);
+
+    // Switch Views
+    function showView(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).className = 'view active';
+    }
+
+    // Save Attendance
+    function saveData(status) {
+        const name = document.getElementById('userName').value;
+        const id = document.getElementById('userId').value;
+
+        if(!name || !id) return alert("Pehle details bharein!");
+
+        const data = {
+            Date: new Date().toLocaleDateString(),
+            Time: new Date().toLocaleTimeString(),
+            Name: name,
+            ID: id,
+            Status: status
+        };
+
+        records.push(data);
+        localStorage.setItem('attendance', JSON.stringify(records)); // Save to Browser
+        
+        alert(`${status} Successful!`);
+        document.getElementById('userName').value = '';
+        document.getElementById('userId').value = '';
+    }
+
+    // Check Password
+    function checkPass() {
+        const p = document.getElementById('passInput').value;
+        if(p === SECRET_KEY) {
+            loadAdminData();
+            showView('adminView');
+            document.getElementById('passInput').value = '';
+        } else {
+            alert("Galat Password!");
+        }
+    }
+
+    // Load Admin Data
+    function loadAdminData() {
+        const tbody = document.getElementById('adminTable');
+        document.getElementById('count').innerText = records.length;
+        tbody.innerHTML = records.slice(-10).reverse().map(r => `
+            <tr><td>${r.Name}</td><td>${r.Status}</td><td>${r.Time}</td></tr>
+        `).join('');
+    }
+
+    // Download Excel
+    function downloadExcel() {
+        if(records.length === 0) return alert("Koyi data nahi hai!");
+        const ws = XLSX.utils.json_to_sheet(records);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+        XLSX.writeFile(wb, "Attendance_Report.xlsx");
+    }
+</script>
+
+</body>
+</html>
